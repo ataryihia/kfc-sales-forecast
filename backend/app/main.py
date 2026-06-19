@@ -6,6 +6,7 @@ from app.api.routes_forecasts import router as forecasts_router
 from app.api.routes_stores import router as stores_router
 from app.core.config import get_app_config
 from app.core.database import SessionLocal, create_tables, wait_for_database
+from app.core.scheduler import shutdown_scheduler, start_scheduler
 from app.services.seed_data import seed_initial_data
 
 
@@ -16,7 +17,16 @@ async def lifespan(app: FastAPI):
     create_tables()
     with SessionLocal() as db:
         seed_initial_data(db)
-    yield
+    try:
+        start_scheduler()
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("Failed to start forecast scheduler")
+    try:
+        yield
+    finally:
+        shutdown_scheduler()
 
 
 app = FastAPI(title="KFC Sales Forecast API", version="0.1.0", lifespan=lifespan)

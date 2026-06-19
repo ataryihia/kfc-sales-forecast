@@ -16,9 +16,10 @@ This repository currently includes the backend skeleton and Docker foundation:
 - SQLAlchemy models
 - PostgreSQL database
 - Idempotent seed data for stores, products, store-product availability, and historical demo sales
+- Manual and scheduled forecast generation
 - Docker Compose services for `db` and `backend`
 
-The frontend, scheduler, and forecast generation are intentionally not implemented yet.
+The frontend is intentionally not implemented yet.
 
 ## Run Locally With Docker
 
@@ -79,6 +80,22 @@ On startup, the backend creates database tables and seeds demo data when missing
 Forecast generation uses `backend/config.yaml` for timezone, history window, and business hours. For each active store-product pair and business hour, the backend first aggregates historical sales into daily hourly totals by store, product, local business date, and local hour. It then averages those daily hourly totals across the configured history window and rounds the result to a whole-number `predicted_quantity`.
 
 This intentionally does not average individual `sale_items.quantity` rows directly. Regenerating the same target date is idempotent: the backend keeps one `forecast_runs` row per target date, deletes existing `forecast_items` for that date, and inserts the recalculated items.
+
+## Scheduler
+
+APScheduler starts during FastAPI startup after database initialization and seed data. When `scheduler.enabled` is `true`, it registers one daily job that generates tomorrow's forecast in the configured timezone. Manual generation through `POST /api/forecasts/generate` remains available for testing.
+
+To change the daily generation time, edit `backend/config.yaml`:
+
+```yaml
+forecast:
+  generation_time: "02:00"
+  timezone: "Asia/Jerusalem"
+scheduler:
+  enabled: true
+```
+
+For production, do not run this scheduler in every API replica. Move the job to a dedicated worker, cron process, or scheduler service to avoid duplicate scheduled executions.
 
 To reset the database and reseed from scratch:
 
