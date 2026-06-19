@@ -116,6 +116,22 @@ scheduler:
 
 For production, do not run this scheduler in every API replica. Move the job to a dedicated worker, cron process, or scheduler service to avoid duplicate scheduled executions.
 
+## Testing
+
+Backend tests use pytest and run against the PostgreSQL service from Docker Compose:
+
+```bash
+docker compose up --build -d
+docker compose exec backend pytest
+```
+
+Frontend type-check and production build:
+
+```bash
+cd frontend
+npm run build
+```
+
 To reset the database and reseed from scratch:
 
 ```bash
