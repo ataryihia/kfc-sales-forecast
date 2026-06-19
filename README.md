@@ -17,16 +17,23 @@ This repository currently includes the backend skeleton and Docker foundation:
 - PostgreSQL database
 - Idempotent seed data for stores, products, store-product availability, and historical demo sales
 - Manual and scheduled forecast generation
-- Docker Compose services for `db` and `backend`
+- React + TypeScript frontend with TanStack Query
+- Docker Compose services for `db`, `backend`, and `frontend`
 
-The frontend is intentionally not implemented yet.
+The scheduler and frontend are intentionally lightweight for a home assignment.
 
 ## Run Locally With Docker
 
-Build and start the backend and PostgreSQL:
+Build and start PostgreSQL, the backend, and the frontend:
 
 ```bash
 docker compose up --build
+```
+
+Frontend:
+
+```text
+http://localhost:3000
 ```
 
 Backend API docs:
@@ -74,6 +81,18 @@ curl http://localhost:8000/api/forecasts/dates
 ```
 
 On startup, the backend creates database tables and seeds demo data when missing. The seed includes KFC Hadera, KFC Netanya, KFC Tel Aviv, six products, active store-product links, and 45 days of realistic historical sales across configured business hours. Historical sales are generated only when the `sales` table is empty, so restarting the app does not duplicate demo transactions.
+
+## Frontend
+
+The frontend is a Vite React app served at `http://localhost:3000`. It fetches stores, lets the user select a forecast date, displays forecast rows, and can trigger manual forecast generation for the selected date.
+
+The API base URL is read from `VITE_API_BASE_URL` and defaults to:
+
+```text
+http://localhost:8000
+```
+
+The backend enables CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
 
 ## Forecast Algorithm
 
