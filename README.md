@@ -10,7 +10,7 @@ Tech stack:
 
 ## Current Scope
 
-This repository currently includes the backend skeleton and Docker foundation:
+This repository currently includes the runnable full-stack assignment implementation:
 
 - FastAPI backend
 - SQLAlchemy models
