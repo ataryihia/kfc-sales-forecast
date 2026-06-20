@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 CATALOG_SERVICE_URL = os.getenv("CATALOG_SERVICE_URL", "http://catalog-service:8011")
-LEGACY_BACKEND_URL = os.getenv("LEGACY_BACKEND_URL", "http://legacy-backend:8010")
+SALES_SERVICE_URL = os.getenv("SALES_SERVICE_URL", "http://sales-service:8012")
 FORECAST_SERVICE_URL = os.getenv("FORECAST_SERVICE_URL", "http://forecast-service:8013")
 
 app = FastAPI(title="KFC Forecast API Gateway", version="0.1.0")
@@ -26,8 +26,8 @@ async def health() -> JSONResponse:
     async with httpx.AsyncClient(timeout=5.0) as client:
         services = {
             "catalog-service": await _check_upstream_health(client, CATALOG_SERVICE_URL),
+            "sales-service": await _check_upstream_health(client, SALES_SERVICE_URL),
             "forecast-service": await _check_upstream_health(client, FORECAST_SERVICE_URL),
-            "legacy-backend": await _check_upstream_health(client, LEGACY_BACKEND_URL),
         }
 
     is_healthy = all(service_status == "ok" for service_status in services.values())

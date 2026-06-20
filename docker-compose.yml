@@ -2,15 +2,13 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: kfc_forecast
+      POSTGRES_DB: postgres
       POSTGRES_USER: kfc
       POSTGRES_PASSWORD: kfc
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kfc -d kfc_forecast"]
+      test: ["CMD-SHELL", "pg_isready -U kfc -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -27,16 +25,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-
-  legacy-backend:
-    build:
-      context: ./services/legacy-backend
-    environment:
-      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/kfc_forecast
-      CONFIG_PATH: /app/config.yaml
-    depends_on:
-      db-init:
-        condition: service_completed_successfully
 
   catalog-service:
     build:
@@ -78,14 +66,14 @@ services:
       context: ./services/api-gateway
     environment:
       CATALOG_SERVICE_URL: http://catalog-service:8011
-      LEGACY_BACKEND_URL: http://legacy-backend:8010
+      SALES_SERVICE_URL: http://sales-service:8012
       FORECAST_SERVICE_URL: http://forecast-service:8013
     ports:
       - "8000:8000"
     depends_on:
       - catalog-service
+      - sales-service
       - forecast-service
-      - legacy-backend
 
   frontend:
     build:
