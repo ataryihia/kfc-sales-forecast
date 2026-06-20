@@ -59,16 +59,32 @@ services:
       catalog-service:
         condition: service_started
 
+  forecast-service:
+    build:
+      context: ./services/forecast-service
+    environment:
+      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/forecast_db
+      CONFIG_PATH: /app/config.yaml
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      catalog-service:
+        condition: service_started
+      sales-service:
+        condition: service_started
+
   api-gateway:
     build:
       context: ./services/api-gateway
     environment:
       CATALOG_SERVICE_URL: http://catalog-service:8011
       LEGACY_BACKEND_URL: http://legacy-backend:8010
+      FORECAST_SERVICE_URL: http://forecast-service:8013
     ports:
       - "8000:8000"
     depends_on:
       - catalog-service
+      - forecast-service
       - legacy-backend
 
   frontend:

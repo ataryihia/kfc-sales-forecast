@@ -15,15 +15,16 @@ This repository currently includes the runnable full-stack assignment implementa
 - `services/api-gateway` keeps the external API stable on port `8000`
 - `services/catalog-service` owns stores, products, and store-product reference data
 - `services/sales-service` owns extracted sales and sale items for future forecast-service use
-- `services/legacy-backend` temporarily owns forecasts, legacy sales, demo sales, and the scheduler during the incremental split
+- `services/forecast-service` owns forecast runs, forecast items, forecast generation, and the scheduler
+- `services/legacy-backend` remains temporarily during the incremental split, but forecast routes no longer point to it
 - SQLAlchemy models
 - PostgreSQL database
 - Idempotent seed data for stores, products, store-product availability, and historical demo sales
-- Manual and scheduled forecast generation
+- Manual and scheduled forecast generation via `forecast-service`
 - React + TypeScript frontend with TanStack Query
-- Docker Compose services for `db`, `api-gateway`, `catalog-service`, `sales-service`, `legacy-backend`, and `frontend`
+- Docker Compose services for `db`, `api-gateway`, `catalog-service`, `sales-service`, `forecast-service`, `legacy-backend`, and `frontend`
 
-The legacy backend is temporary and will be reduced as sales and forecast responsibilities move into dedicated services.
+The legacy backend is temporary and can be removed after the service split is fully verified.
 
 ## Run Locally With Docker
 
@@ -115,14 +116,14 @@ The frontend calls only the API Gateway:
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
-Phase-1 internal routing:
+Current internal routing:
 
 - `GET /api/stores` -> `catalog-service /stores`
-- `POST /api/forecasts/generate` -> `legacy-backend /api/forecasts/generate`
-- `GET /api/forecasts` -> `legacy-backend /api/forecasts`
-- `GET /api/forecasts/dates` -> `legacy-backend /api/forecasts/dates`
+- `POST /api/forecasts/generate` -> `forecast-service /forecasts/generate`
+- `GET /api/forecasts` -> `catalog-service /stores/{store_id}`, then `forecast-service /forecasts?store_external_code=...`
+- `GET /api/forecasts/dates` -> `forecast-service /forecasts/dates`
 
-Phase-2 adds `sales-service` as an internal service. Forecast endpoints still route to `legacy-backend` until forecast-service is extracted.
+Phase-3 adds `forecast-service` as an internal service. It calls catalog-service for active store-products and sales-service for hourly historical totals. It does not read catalog or sales databases directly.
 
 Sales-service exposes hourly totals for future forecast-service use:
 
@@ -138,6 +139,7 @@ Internal service ports:
 - `legacy-backend`: `8010`
 - `catalog-service`: `8011`
 - `sales-service`: `8012`
+- `forecast-service`: `8013`
 
 ## Forecast Algorithm
 

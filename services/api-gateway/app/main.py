@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 CATALOG_SERVICE_URL = os.getenv("CATALOG_SERVICE_URL", "http://catalog-service:8011")
 LEGACY_BACKEND_URL = os.getenv("LEGACY_BACKEND_URL", "http://legacy-backend:8010")
+FORECAST_SERVICE_URL = os.getenv("FORECAST_SERVICE_URL", "http://forecast-service:8013")
 
 app = FastAPI(title="KFC Forecast API Gateway", version="0.1.0")
 
@@ -25,6 +26,7 @@ async def health() -> JSONResponse:
     async with httpx.AsyncClient(timeout=5.0) as client:
         services = {
             "catalog-service": await _check_upstream_health(client, CATALOG_SERVICE_URL),
+            "forecast-service": await _check_upstream_health(client, FORECAST_SERVICE_URL),
             "legacy-backend": await _check_upstream_health(client, LEGACY_BACKEND_URL),
         }
 
@@ -48,7 +50,7 @@ async def generate_forecast(request: Request) -> Response:
     body = await request.body()
     return await _proxy(
         "POST",
-        f"{LEGACY_BACKEND_URL}/api/forecasts/generate",
+        f"{FORECAST_SERVICE_URL}/forecasts/generate",
         content=body or None,
         headers=_forward_headers(request),
     )
@@ -56,12 +58,34 @@ async def generate_forecast(request: Request) -> Response:
 
 @app.get("/api/forecasts", tags=["forecasts"])
 async def get_forecast(request: Request) -> Response:
-    return await _proxy("GET", f"{LEGACY_BACKEND_URL}/api/forecasts", params=dict(request.query_params))
+    query_params = dict(request.query_params)
+    store_id = query_params.pop("store_id", None)
+    if not store_id:
+        return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": "store_id is required"})
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        store_response = await client.get(f"{CATALOG_SERVICE_URL}/stores/{store_id}")
+    if store_response.status_code != status.HTTP_200_OK:
+        return Response(
+            content=store_response.content,
+            status_code=store_response.status_code,
+            media_type=store_response.headers.get("content-type"),
+        )
+
+    store = store_response.json()
+    query_params["store_external_code"] = store["external_code"]
+    forecast_response = await _proxy("GET", f"{FORECAST_SERVICE_URL}/forecasts", params=query_params)
+
+    if forecast_response.status_code != status.HTTP_200_OK:
+        return forecast_response
+
+    forecast_payload = forecast_response.body
+    return _to_external_forecast_response(forecast_payload, store)
 
 
 @app.get("/api/forecasts/dates", tags=["forecasts"])
 async def get_forecast_dates() -> Response:
-    return await _proxy("GET", f"{LEGACY_BACKEND_URL}/api/forecasts/dates")
+    return await _proxy("GET", f"{FORECAST_SERVICE_URL}/forecasts/dates")
 
 
 async def _proxy(
@@ -92,3 +116,20 @@ async def _check_upstream_health(client: httpx.AsyncClient, base_url: str) -> st
         return "ok" if response.status_code == status.HTTP_200_OK else "unhealthy"
     except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError):
         return "unavailable"
+
+
+def _to_external_forecast_response(forecast_payload: bytes, store: dict[str, Any]) -> JSONResponse:
+    import json
+
+    forecast = json.loads(forecast_payload)
+    return JSONResponse(
+        content={
+            "store": {
+                "id": store["id"],
+                "name": store["name"],
+            },
+            "date": forecast["date"],
+            "generated_at": forecast["generated_at"],
+            "items": forecast["items"],
+        }
+    )

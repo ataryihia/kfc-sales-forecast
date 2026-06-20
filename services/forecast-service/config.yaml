@@ -1,0 +1,11 @@
+catalog_service_url: http://catalog-service:8011
+sales_service_url: http://sales-service:8012
+forecast:
+  generation_time: "02:00"
+  history_window_days: 28
+  timezone: "Asia/Jerusalem"
+  business_hours:
+    start: 8
+    end: 23
+scheduler:
+  enabled: true
