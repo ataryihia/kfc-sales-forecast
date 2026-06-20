@@ -15,17 +15,49 @@ services:
       timeout: 5s
       retries: 10
 
-  backend:
-    build:
-      context: ./backend
+  db-init:
+    image: postgres:16-alpine
     environment:
-      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/kfc_forecast
-      CONFIG_PATH: /app/config.yaml
-    ports:
-      - "8000:8000"
+      POSTGRES_USER: kfc
+      PGHOST: db
+      PGPASSWORD: kfc
+    volumes:
+      - ./docker/postgres/init-databases.sh:/init-databases.sh:ro
+    command: ["sh", "/init-databases.sh"]
     depends_on:
       db:
         condition: service_healthy
+
+  legacy-backend:
+    build:
+      context: ./services/legacy-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/kfc_forecast
+      CONFIG_PATH: /app/config.yaml
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  catalog-service:
+    build:
+      context: ./services/catalog-service
+    environment:
+      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/catalog_db
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+    environment:
+      CATALOG_SERVICE_URL: http://catalog-service:8011
+      LEGACY_BACKEND_URL: http://legacy-backend:8010
+    ports:
+      - "8000:8000"
+    depends_on:
+      - catalog-service
+      - legacy-backend
 
   frontend:
     build:
@@ -35,7 +67,7 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      - api-gateway
 
 volumes:
   postgres_data:

@@ -10,21 +10,23 @@ Tech stack:
 
 ## Current Scope
 
-This repository currently includes the runnable full-stack assignment implementation:
+This repository currently includes the runnable full-stack assignment implementation. It is in phase 1 of a service split:
 
-- FastAPI backend
+- `services/api-gateway` keeps the external API stable on port `8000`
+- `services/catalog-service` owns stores, products, and store-product reference data
+- `services/legacy-backend` temporarily owns forecasts, sales, demo sales, and the scheduler during the incremental split
 - SQLAlchemy models
 - PostgreSQL database
 - Idempotent seed data for stores, products, store-product availability, and historical demo sales
 - Manual and scheduled forecast generation
 - React + TypeScript frontend with TanStack Query
-- Docker Compose services for `db`, `backend`, and `frontend`
+- Docker Compose services for `db`, `api-gateway`, `catalog-service`, `legacy-backend`, and `frontend`
 
-The scheduler and frontend are intentionally lightweight for a home assignment.
+The legacy backend is temporary and will be reduced as sales and forecast responsibilities move into dedicated services.
 
 ## Run Locally With Docker
 
-Build and start PostgreSQL, the backend, and the frontend:
+Build and start PostgreSQL, the services, and the frontend:
 
 ```bash
 docker compose up --build
@@ -104,6 +106,27 @@ http://localhost:8000
 
 The backend enables CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
 
+## Services
+
+The frontend calls only the API Gateway:
+
+```text
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+Phase-1 internal routing:
+
+- `GET /api/stores` -> `catalog-service /stores`
+- `POST /api/forecasts/generate` -> `legacy-backend /api/forecasts/generate`
+- `GET /api/forecasts` -> `legacy-backend /api/forecasts`
+- `GET /api/forecasts/dates` -> `legacy-backend /api/forecasts/dates`
+
+Internal service ports:
+
+- `api-gateway`: `8000`
+- `legacy-backend`: `8010`
+- `catalog-service`: `8011`
+
 ## Forecast Algorithm
 
 Forecast generation uses `backend/config.yaml` for timezone, history window, and business hours. For each active store-product pair and business hour, the backend first aggregates historical sales into daily hourly totals by store, product, local business date, and local hour. It then averages those daily hourly totals across the configured history window and rounds the result to a whole-number `predicted_quantity`.
@@ -132,7 +155,7 @@ Backend tests use pytest and run against the PostgreSQL service from Docker Comp
 
 ```bash
 docker compose up --build -d
-docker compose exec backend pytest
+docker compose exec legacy-backend pytest
 ```
 
 Frontend type-check and production build:
