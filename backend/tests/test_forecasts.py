@@ -57,13 +57,14 @@ def test_get_stores_returns_seeded_stores() -> None:
 def test_get_forecast_returns_items_after_generation(db_session: Session) -> None:
     target_date = date(2027, 1, 17)
     generate_forecast(db_session, target_date)
+    store_id = db_session.scalar(select(StoreProduct.store_id).order_by(StoreProduct.store_id))
     client = TestClient(app)
 
-    response = client.get(f"/api/forecasts?store_id=1&date={target_date.isoformat()}")
+    response = client.get(f"/api/forecasts?store_id={store_id}&date={target_date.isoformat()}")
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["store"]["id"] == 1
+    assert payload["store"]["id"] == store_id
     assert payload["date"] == target_date.isoformat()
     assert len(payload["items"]) > 0
     assert {"hour", "product", "predicted_quantity"}.issubset(payload["items"][0])

@@ -2,32 +2,13 @@ import random
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_app_config
 from app.models.product import Product
 from app.models.sale import Sale, SaleItem
-from app.models.store import Store, StoreProduct
+from app.models.store import Store
 
-
-STORES = [
-    {"name": "KFC Hadera", "external_code": "HDR-001"},
-    {"name": "KFC Netanya", "external_code": "NTY-001"},
-    {"name": "KFC Tel Aviv", "external_code": "TLV-001"},
-]
-
-PRODUCTS = [
-    {"name": "Zinger Burger", "sku": "ZINGER-BURGER"},
-    {"name": "Hot Wings", "sku": "HOT-WINGS"},
-    {"name": "Fries", "sku": "FRIES"},
-    {"name": "Chicken Bucket", "sku": "CHICKEN-BUCKET"},
-    {"name": "Coleslaw", "sku": "COLESLAW"},
-    {"name": "Pepsi", "sku": "PEPSI"},
-]
-
-LEGACY_DEMO_STORE_CODES = {"JLM-001"}
-LEGACY_DEMO_PRODUCT_SKUS = {"ORIGINAL-CHICKEN"}
 
 STORE_DEMAND_MULTIPLIER = {
     "HDR-001": 0.8,
@@ -45,56 +26,15 @@ PRODUCT_WEIGHTS = {
 }
 
 
-def seed_initial_data(db: Session) -> None:
-    _remove_legacy_demo_data(db)
-    stores = [_get_or_create_store(db, store_data) for store_data in STORES]
-    products = [_get_or_create_product(db, product_data) for product_data in PRODUCTS]
-    db.flush()
-
-    for store in stores:
-        for product in products:
-            _get_or_create_store_product(db, store, product)
-
-    db.commit()
-    seed_historical_sales(db, stores, products)
-
-
-def _remove_legacy_demo_data(db: Session) -> None:
-    legacy_stores = list(db.scalars(select(Store).where(Store.external_code.in_(LEGACY_DEMO_STORE_CODES))))
-    for store in legacy_stores:
-        sales_count = db.scalar(select(func.count(Sale.id)).where(Sale.store_id == store.id))
-        if sales_count:
-            continue
-        store_products = list(db.scalars(select(StoreProduct).where(StoreProduct.store_id == store.id)))
-        for store_product in store_products:
-            db.delete(store_product)
-        db.delete(store)
-
-    legacy_products = list(db.scalars(select(Product).where(Product.sku.in_(LEGACY_DEMO_PRODUCT_SKUS))))
-    for product in legacy_products:
-        sale_items_count = db.scalar(select(func.count(SaleItem.id)).where(SaleItem.product_id == product.id))
-        if sale_items_count:
-            continue
-        store_products = list(db.scalars(select(StoreProduct).where(StoreProduct.product_id == product.id)))
-        for store_product in store_products:
-            db.delete(store_product)
-        db.delete(product)
-
-
-def seed_historical_sales(db: Session, stores: list[Store], products: list[Product]) -> None:
-    existing_sales_count = db.scalar(select(func.count(Sale.id)))
-    if existing_sales_count:
-        return
-
+def seed_demo_historical_sales(db: Session, stores: list[Store], products: list[Product]) -> None:
     app_config = get_app_config()
     business_hours = app_config.forecast.business_hours
     timezone = ZoneInfo(app_config.forecast.timezone)
     today = datetime.now(timezone).date()
     rng = random.Random(20260619)
-
     product_by_sku = {product.sku: product for product in products}
 
-    for offset in range(45, 0, -1):
+    for offset in range(app_config.demo.historical_sales_days, 0, -1):
         business_date = today - timedelta(days=offset)
         is_weekend = business_date.weekday() in (4, 5)
 
@@ -109,38 +49,6 @@ def seed_historical_sales(db: Session, stores: list[Store], products: list[Produ
                     db.add(sale)
 
     db.commit()
-
-
-def _get_or_create_store(db: Session, store_data: dict[str, str]) -> Store:
-    store = db.scalar(select(Store).where(Store.external_code == store_data["external_code"]))
-    if store is not None:
-        return store
-    store = Store(**store_data)
-    db.add(store)
-    return store
-
-
-def _get_or_create_product(db: Session, product_data: dict[str, str]) -> Product:
-    product = db.scalar(select(Product).where(Product.sku == product_data["sku"]))
-    if product is not None:
-        return product
-    product = Product(**product_data)
-    db.add(product)
-    return product
-
-
-def _get_or_create_store_product(db: Session, store: Store, product: Product) -> StoreProduct:
-    store_product = db.scalar(
-        select(StoreProduct).where(
-            StoreProduct.store_id == store.id,
-            StoreProduct.product_id == product.id,
-        )
-    )
-    if store_product is not None:
-        return store_product
-    store_product = StoreProduct(store_id=store.id, product_id=product.id)
-    db.add(store_product)
-    return store_product
 
 
 def _orders_for_hour(rng: random.Random, hour: int, store_multiplier: float, is_weekend: bool) -> int:

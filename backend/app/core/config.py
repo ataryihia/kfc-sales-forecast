@@ -22,9 +22,15 @@ class SchedulerConfig(BaseModel):
     enabled: bool
 
 
+class DemoConfig(BaseModel):
+    enabled: bool
+    historical_sales_days: int = Field(gt=0)
+
+
 class AppConfig(BaseModel):
     forecast: ForecastConfig
     scheduler: SchedulerConfig
+    demo: DemoConfig
 
 
 class Settings(BaseModel):

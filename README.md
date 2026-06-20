@@ -80,7 +80,17 @@ List available forecast dates:
 curl http://localhost:8000/api/forecasts/dates
 ```
 
-On startup, the backend creates database tables and seeds demo data when missing. The seed includes KFC Hadera, KFC Netanya, KFC Tel Aviv, six products, active store-product links, and 45 days of realistic historical sales across configured business hours. Historical sales are generated only when the `sales` table is empty, so restarting the app does not duplicate demo transactions.
+On startup, the backend creates database tables and always seeds reference data for KFC Hadera, KFC Netanya, KFC Tel Aviv, six products, and active store-product links.
+
+Demo historical sales are enabled by default for assignment review. When enabled, the app generates 45 days of realistic historical sales across configured business hours, but only when the `sales` table is empty, so restarting the app does not duplicate demo transactions. In production, sales ingestion would come from a POS/order system rather than the demo generator.
+
+Disable demo historical sales in `backend/config.yaml`:
+
+```yaml
+demo:
+  enabled: false
+  historical_sales_days: 45
+```
 
 ## Frontend
 

@@ -8,7 +8,8 @@ from app.api.routes_stores import router as stores_router
 from app.core.config import get_app_config
 from app.core.database import SessionLocal, create_tables, wait_for_database
 from app.core.scheduler import shutdown_scheduler, start_scheduler
-from app.services.seed_data import seed_initial_data
+from app.demo.demo_data import seed_demo_data
+from app.seed.reference_data import seed_reference_data
 
 
 @asynccontextmanager
@@ -17,7 +18,10 @@ async def lifespan(app: FastAPI):
     wait_for_database()
     create_tables()
     with SessionLocal() as db:
-        seed_initial_data(db)
+        if get_app_config().demo.enabled:
+            seed_demo_data(db)
+        else:
+            seed_reference_data(db)
     try:
         start_scheduler()
     except Exception:

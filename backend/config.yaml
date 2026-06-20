@@ -7,3 +7,6 @@ forecast:
     end: 23
 scheduler:
   enabled: true
+demo:
+  enabled: true
+  historical_sales_days: 45
