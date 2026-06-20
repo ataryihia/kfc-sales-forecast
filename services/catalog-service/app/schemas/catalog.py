@@ -20,6 +20,7 @@ class ProductRead(BaseModel):
 class ActiveStoreProductRead(BaseModel):
     store_id: int
     store_name: str
+    store_external_code: str | None
     product_id: int
     product_name: str
     product_sku: str

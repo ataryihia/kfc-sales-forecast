@@ -40,6 +40,7 @@ def get_active_store_products(db: Session = Depends(get_db)) -> list[ActiveStore
         ActiveStoreProductRead(
             store_id=store.id,
             store_name=store.name,
+            store_external_code=store.external_code,
             product_id=product.id,
             product_name=product.name,
             product_sku=product.sku,

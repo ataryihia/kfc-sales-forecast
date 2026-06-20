@@ -14,13 +14,14 @@ This repository currently includes the runnable full-stack assignment implementa
 
 - `services/api-gateway` keeps the external API stable on port `8000`
 - `services/catalog-service` owns stores, products, and store-product reference data
-- `services/legacy-backend` temporarily owns forecasts, sales, demo sales, and the scheduler during the incremental split
+- `services/sales-service` owns extracted sales and sale items for future forecast-service use
+- `services/legacy-backend` temporarily owns forecasts, legacy sales, demo sales, and the scheduler during the incremental split
 - SQLAlchemy models
 - PostgreSQL database
 - Idempotent seed data for stores, products, store-product availability, and historical demo sales
 - Manual and scheduled forecast generation
 - React + TypeScript frontend with TanStack Query
-- Docker Compose services for `db`, `api-gateway`, `catalog-service`, `legacy-backend`, and `frontend`
+- Docker Compose services for `db`, `api-gateway`, `catalog-service`, `sales-service`, `legacy-backend`, and `frontend`
 
 The legacy backend is temporary and will be reduced as sales and forecast responsibilities move into dedicated services.
 
@@ -121,11 +122,22 @@ Phase-1 internal routing:
 - `GET /api/forecasts` -> `legacy-backend /api/forecasts`
 - `GET /api/forecasts/dates` -> `legacy-backend /api/forecasts/dates`
 
+Phase-2 adds `sales-service` as an internal service. Forecast endpoints still route to `legacy-backend` until forecast-service is extracted.
+
+Sales-service exposes hourly totals for future forecast-service use:
+
+```text
+GET /sales/hourly-totals?from_date=YYYY-MM-DD&to_date=YYYY-MM-DD&timezone=Asia/Jerusalem
+```
+
+Rows are aggregated by `store_external_code`, `product_sku`, `local_date`, and `hour`. Across service boundaries, sales uses stable business identifiers instead of catalog database IDs.
+
 Internal service ports:
 
 - `api-gateway`: `8000`
 - `legacy-backend`: `8010`
 - `catalog-service`: `8011`
+- `sales-service`: `8012`
 
 ## Forecast Algorithm
 

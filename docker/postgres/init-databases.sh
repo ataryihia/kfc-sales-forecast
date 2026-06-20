@@ -11,3 +11,4 @@ create_database() {
 
 create_database "kfc_forecast"
 create_database "catalog_db"
+create_database "sales_db"

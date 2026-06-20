@@ -47,6 +47,18 @@ services:
       db-init:
         condition: service_completed_successfully
 
+  sales-service:
+    build:
+      context: ./services/sales-service
+    environment:
+      DATABASE_URL: postgresql+psycopg://kfc:kfc@db:5432/sales_db
+      CONFIG_PATH: /app/config.yaml
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      catalog-service:
+        condition: service_started
+
   api-gateway:
     build:
       context: ./services/api-gateway

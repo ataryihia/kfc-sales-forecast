@@ -1,0 +1,9 @@
+catalog_service_url: http://catalog-service:8011
+forecast:
+  timezone: "Asia/Jerusalem"
+  business_hours:
+    start: 8
+    end: 23
+demo:
+  enabled: true
+  historical_sales_days: 45
